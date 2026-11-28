@@ -585,6 +585,48 @@ def sd_tapered_comet_xor(
     return np.minimum(d_arc, d_head)
 
 
+def sd_sq_tapered_comet_xor(
+    lx: np.ndarray,
+    ly: np.ndarray,
+    radius: float,
+    max_half_t: float,
+    min_half_t: float,
+    head_u: float,
+    tail_frac: float = 0.60,
+) -> np.ndarray:
+    """100% Square-perimeter tapered comet SDF for Crossquare-Invert 1bpp hardware XOR!"""
+    perim = 8.0 * radius
+    d_ring = np.abs(np.maximum(np.abs(lx), np.abs(ly)) - radius)
+    ax, ay = np.abs(lx), np.abs(ly)
+    s_top = np.where(lx >= 0.0, lx, perim + lx)
+    s_right = radius + (ly + radius)
+    s_bot = 3.0 * radius + (radius - lx)
+    s_left = 5.0 * radius + (radius - ly)
+    s = np.where(ay >= ax, np.where(ly < 0.0, s_top, s_bot), np.where(lx >= 0.0, s_right, s_left))
+
+    head_s = (head_u % 1.0) * perim
+    tail_len = tail_frac * perim
+    behind = (head_s - s) % perim
+    in_tail = behind <= tail_len
+    norm = np.clip(1.0 - behind / tail_len, 0.0, 1.0)
+    local_ht = min_half_t + (max_half_t - min_half_t) * (norm ** 1.15)
+    d_track = np.where(in_tail, d_ring - local_ht, 100.0)
+
+    if head_s < radius:
+        hx_t, hy_t = head_s, -radius
+    elif head_s < 3.0 * radius:
+        hx_t, hy_t = radius, -radius + (head_s - radius)
+    elif head_s < 5.0 * radius:
+        hx_t, hy_t = radius - (head_s - 3.0 * radius), radius
+    elif head_s < 7.0 * radius:
+        hx_t, hy_t = -radius, radius - (head_s - 5.0 * radius)
+    else:
+        hx_t, hy_t = -radius + (head_s - 7.0 * radius), -radius
+
+    d_head = sd_sq_box(lx, ly, hx_t, hy_t, max_half_t * 1.15, max_half_t * 1.15)
+    return np.minimum(d_track, d_head)
+
+
 def shade_solid_sdf(
     size: int,
     d_body: np.ndarray,
@@ -1174,6 +1216,432 @@ def render_crossplus_invert_hd(
 
     grid = np.where(d <= 0.0, INVERT, TRANS).astype(np.uint8)
     return grid, hotspot_px(size, hx, hy)
+
+
+def render_crosspixel_invert_hd(
+    role_key: str,
+    size: int,
+    frame: int = 0,
+    total: int = 1,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """Crisp 32x32 HD Pixel-Art 1bpp Hardware XOR Invert scaled Nearest-Neighbor up to 256x256."""
+    lx, ly, _ = get_grid(32)
+    t = frame / max(1, total)
+
+    if role_key == "normal":
+        d = sd_plus_cross(lx, ly, 0, 0, arm=9.6, half_t=1.15, corner_r=0.0)
+        hx, hy = 0.0, 0.0
+    elif role_key == "precision":
+        d = sd_union(
+            sd_sq_box(lx, ly, -7.2, 0, 4.4, 0.58),
+            sd_sq_box(lx, ly, 7.2, 0, 4.4, 0.58),
+            sd_sq_box(lx, ly, 0, -7.2, 0.58, 4.4),
+            sd_sq_box(lx, ly, 0, 7.2, 0.58, 4.4),
+            sd_sq_box(lx, ly, 0, 0, 0.68, 0.68),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "text":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 0.88, 10.2),
+            sd_sq_box(lx, ly, 0, -10.2, 3.8, 0.88),
+            sd_sq_box(lx, ly, 0, 10.2, 3.8, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 3.2, 0.88),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "unavailable":
+        d = sd_union(
+            sd_ring(lx, ly, 0, 0, 9.6, 1.08),
+            sd_plus_cross(lx, ly, 0, 0, arm=6.0, half_t=0.98, corner_r=0.0, angle_rad=math.pi / 4.0),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "vertical":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 0.95, 10.4),
+            sd_sq_chevron(lx, ly, 0, -11.4, 0, -1, 3.8, 0.88),
+            sd_sq_chevron(lx, ly, 0, 11.4, 0, 1, 3.8, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 4.4, 0.95),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "horizontal":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 10.6, 0.95),
+            sd_sq_chevron(lx, ly, -11.6, 0, -1, 0, 3.8, 0.88),
+            sd_sq_chevron(lx, ly, 11.6, 0, 1, 0, 3.8, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 0.95, 4.4),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key in ("diagonal1", "diagonal2"):
+        s = 1.0 if role_key == "diagonal1" else -1.0
+        d = sd_union(
+            sd_sq_seg(lx, ly, -8.2 * s, -8.2, 8.2 * s, 8.2, 0.98),
+            sd_sq_chevron(lx, ly, -9.4 * s, -9.4, -1.0 * s, -1.0, 3.8, 0.90),
+            sd_sq_chevron(lx, ly, 9.4 * s, 9.4, 1.0 * s, 1.0, 3.8, 0.90),
+            sd_sq_seg(lx, ly, -3.5 * s, 3.5, 3.5 * s, -3.5, 0.88),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "move":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 10.2, 0.92),
+            sd_sq_box(lx, ly, 0, 0, 0.92, 10.2),
+            sd_sq_chevron(lx, ly, -11.2, 0, -1, 0, 3.4, 0.88),
+            sd_sq_chevron(lx, ly, 11.2, 0, 1, 0, 3.4, 0.88),
+            sd_sq_chevron(lx, ly, 0, -11.2, 0, -1, 3.4, 0.88),
+            sd_sq_chevron(lx, ly, 0, 11.2, 0, 1, 3.4, 0.88),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "alternate":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0.4, 0.95, 10.2),
+            sd_sq_chevron(lx, ly, 0, -11.2, 0, -1, 4.6, 0.95),
+            sd_sq_box(lx, ly, 0, 3.0, 5.4, 0.95),
+        )
+        hx, hy = 0.0, -11.2
+    elif role_key == "handwriting":
+        barrel = sd_sq_seg(lx, ly, -6.2, 6.2, 7.8, -7.8, 1.55)
+        nib = sd_sq_seg(lx, ly, -10.4, 10.4, -5.8, 5.8, 0.85)
+        collar = sd_sq_seg(lx, ly, 2.8, -6.8, 6.8, -2.8, 0.75)
+        acc = sd_plus_cross(lx, ly, -7.2, -5.2, arm=2.7, half_t=0.70, corner_r=0.0)
+        d = sd_union(sd_sub(sd_union(barrel, nib), collar), acc)
+        hx, hy = -10.4, 10.4
+    elif role_key in ("pin", "person"):
+        hx, hy = -3.8, -4.2
+        emblem = sd_plus_cross(lx, ly, hx, hy, arm=6.5, half_t=1.05, corner_r=0.0)
+        badge = sd_sq_pin_badge(lx, ly) if role_key == "pin" else sd_sq_person_badge(lx, ly)
+        d = sd_union(emblem, badge)
+    elif role_key == "working":
+        head_deg = (t * 360.0) % 360.0
+        cross = sd_plus_cross(lx, ly, 0, 0, arm=6.4, half_t=1.05, corner_r=0.0)
+        comet = sd_tapered_comet_xor(lx, ly, radius=11.3, max_half_t=1.18, min_half_t=0.52, head_deg=head_deg, tail_deg=210.0)
+        d = sd_union(cross, comet)
+        hx, hy = 0.0, 0.0
+    elif role_key == "busy":
+        sine_ease = 0.5 * (1.0 - math.cos(math.pi * t))
+        u = 0.28 * t + 0.72 * sine_ease
+        angle = u * (math.pi / 2.0)
+        arm = 8.0 - 0.6 * math.sin(2.0 * angle)
+        c = sd_plus_cross(lx, ly, 0, 0, arm=arm, half_t=1.08, corner_r=0.0, angle_rad=angle)
+        pips = [sd_sq_box(lx, ly, sx_i * 10.6, sy_i * 10.6, 0.98, 0.98) for sx_i in (-1, 1) for sy_i in (-1, 1)]
+        d = sd_union(c, *pips)
+        hx, hy = 0.0, 0.0
+    elif role_key == "link":
+        breath = 0.5 * (1.0 - math.cos(2.0 * math.pi * t))
+        dist = round(11.2 - 1.8 * breath)
+        leg = 3.6
+        c = sd_plus_cross(lx, ly, 0, 0, arm=6.2, half_t=1.05, corner_r=0.0)
+        parts = [c]
+        for sx_i in (-1, 1):
+            for sy_i in (-1, 1):
+                parts.append(sd_sq_seg(lx, ly, sx_i * dist, sy_i * dist, sx_i * (dist - leg), sy_i * dist, 0.80))
+                parts.append(sd_sq_seg(lx, ly, sx_i * dist, sy_i * dist, sx_i * dist, sy_i * (dist - leg), 0.80))
+        d = sd_union(*parts)
+        hx, hy = 0.0, 0.0
+    elif role_key == "help":
+        hx, hy = -3.8, -4.2
+        bob = round(-1.2 * math.sin(2.0 * math.pi * t))
+        d = sd_union(
+            sd_plus_cross(lx, ly, hx, hy, arm=6.5, half_t=1.05, corner_r=0.0),
+            sd_sq_question_mark(lx, ly, 7.2, 6.2 + bob, t=0.82),
+        )
+    else:
+        raise ValueError(f"Unknown role_key: {role_key}")
+
+    g32 = np.where(d <= 0.0, INVERT, TRANS).astype(np.uint8)
+    if size == 32:
+        grid = g32
+    else:
+        grid = np.array(Image.fromarray(g32, mode="L").resize((size, size), Image.Resampling.NEAREST), dtype=np.uint8)
+    return grid, hotspot_px(size, hx, hy)
+
+
+def render_crossquare_invert_hd(
+    role_key: str,
+    size: int,
+    frame: int = 0,
+    total: int = 1,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """100% Square/Orthogonal Super-HD 1bpp Hardware XOR Invert up to 256x256 (zero circles!)."""
+    lx, ly, _ = get_grid(size)
+    t = frame / max(1, total)
+
+    if role_key == "normal":
+        d = sd_plus_cross(lx, ly, 0, 0, arm=9.8, half_t=1.22, corner_r=0.0)
+        hx, hy = 0.0, 0.0
+    elif role_key == "precision":
+        d = sd_union(
+            sd_sq_box(lx, ly, -7.4, 0, 4.7, 0.58),
+            sd_sq_box(lx, ly, 7.4, 0, 4.7, 0.58),
+            sd_sq_box(lx, ly, 0, -7.4, 0.58, 4.7),
+            sd_sq_box(lx, ly, 0, 7.4, 0.58, 4.7),
+            sd_sq_box(lx, ly, 0, 0, 0.74, 0.74),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "text":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 0.82, 10.4),
+            sd_sq_box(lx, ly, 0, -10.2, 4.1, 0.82),
+            sd_sq_box(lx, ly, 0, 10.2, 4.1, 0.82),
+            sd_sq_box(lx, ly, 0, 0, 3.4, 0.76),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "unavailable":
+        d = sd_union(
+            sd_sq_ring(lx, ly, 0, 0, 9.2, 1.06),
+            sd_plus_cross(lx, ly, 0, 0, arm=6.2, half_t=0.98, corner_r=0.0, angle_rad=math.pi / 4.0),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "vertical":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 0.88, 10.4),
+            sd_sq_chevron(lx, ly, 0, -11.4, 0, -1, 3.7, 0.88),
+            sd_sq_chevron(lx, ly, 0, 11.4, 0, 1, 3.7, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 4.6, 0.88),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "horizontal":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 10.8, 0.88),
+            sd_sq_chevron(lx, ly, -11.8, 0, -1, 0, 3.7, 0.88),
+            sd_sq_chevron(lx, ly, 11.8, 0, 1, 0, 3.7, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 0.88, 4.6),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key in ("diagonal1", "diagonal2"):
+        s = 1.0 if role_key == "diagonal1" else -1.0
+        d = sd_union(
+            sd_sq_seg(lx, ly, -8.4 * s, -8.4, 8.4 * s, 8.4, 0.90),
+            sd_sq_chevron(lx, ly, -9.6 * s, -9.6, -1.0 * s, -1.0, 3.7, 0.88),
+            sd_sq_chevron(lx, ly, 9.6 * s, 9.6, 1.0 * s, 1.0, 3.7, 0.88),
+            sd_sq_seg(lx, ly, -3.5 * s, 3.5, 3.5 * s, -3.5, 0.78),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "move":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0, 10.2, 0.88),
+            sd_sq_box(lx, ly, 0, 0, 0.88, 10.2),
+            sd_sq_chevron(lx, ly, -11.2, 0, -1, 0, 3.3, 0.86),
+            sd_sq_chevron(lx, ly, 11.2, 0, 1, 0, 3.3, 0.86),
+            sd_sq_chevron(lx, ly, 0, -11.2, 0, -1, 3.3, 0.86),
+            sd_sq_chevron(lx, ly, 0, 11.2, 0, 1, 3.3, 0.86),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "alternate":
+        d = sd_union(
+            sd_sq_box(lx, ly, 0, 0.4, 0.92, 10.2),
+            sd_sq_chevron(lx, ly, 0, -11.2, 0, -1, 4.7, 0.92),
+            sd_sq_box(lx, ly, 0, 3.0, 5.6, 0.92),
+        )
+        hx, hy = 0.0, -11.2
+    elif role_key == "handwriting":
+        barrel = sd_sq_seg(lx, ly, -6.2, 6.2, 8.0, -8.0, 1.55)
+        nib = sd_sq_seg(lx, ly, -10.5, 10.5, -5.8, 5.8, 0.76)
+        collar = sd_sq_seg(lx, ly, 2.8, -6.8, 6.8, -2.8, 0.68)
+        acc = sd_plus_cross(lx, ly, -7.2, -5.2, arm=2.7, half_t=0.62, corner_r=0.0)
+        d = sd_union(sd_sub(sd_union(barrel, nib), collar), acc)
+        hx, hy = -10.5, 10.5
+    elif role_key in ("pin", "person"):
+        hx, hy = -3.8, -4.2
+        emblem = sd_plus_cross(lx, ly, hx, hy, arm=6.7, half_t=1.05, corner_r=0.0)
+        badge = sd_sq_pin_badge(lx, ly) if role_key == "pin" else sd_sq_person_badge(lx, ly)
+        d = sd_union(emblem, badge)
+    elif role_key == "working":
+        cross = sd_plus_cross(lx, ly, 0, 0, arm=6.2, half_t=1.04, corner_r=0.0)
+        comet = sd_sq_tapered_comet_xor(lx, ly, radius=10.8, max_half_t=1.08, min_half_t=0.30, head_u=t, tail_frac=0.60)
+        d = sd_union(cross, comet)
+        hx, hy = 0.0, 0.0
+    elif role_key == "busy":
+        sine_ease = 0.5 * (1.0 - math.cos(math.pi * t))
+        u = 0.28 * t + 0.72 * sine_ease
+        angle = u * (math.pi / 2.0)
+        arm = 8.4 - 0.65 * math.sin(2.0 * angle)
+        c = sd_plus_cross(lx, ly, 0, 0, arm=arm, half_t=1.12, corner_r=0.0, angle_rad=angle)
+        pips = [sd_sq_box(lx, ly, sx_i * 10.4, sy_i * 10.4, 1.02, 1.02) for sx_i in (-1, 1) for sy_i in (-1, 1)]
+        d = sd_union(c, *pips)
+        hx, hy = 0.0, 0.0
+    elif role_key == "link":
+        breath = 0.5 * (1.0 - math.cos(2.0 * math.pi * t))
+        dist = 11.2 - 1.8 * breath
+        leg = 3.7
+        c = sd_plus_cross(lx, ly, 0, 0, arm=6.3, half_t=1.04, corner_r=0.0)
+        parts = [c]
+        for sx_i in (-1, 1):
+            for sy_i in (-1, 1):
+                parts.append(sd_sq_seg(lx, ly, sx_i * dist, sy_i * dist, sx_i * (dist - leg), sy_i * dist, 0.76))
+                parts.append(sd_sq_seg(lx, ly, sx_i * dist, sy_i * dist, sx_i * dist, sy_i * (dist - leg), 0.76))
+        d = sd_union(*parts)
+        hx, hy = 0.0, 0.0
+    elif role_key == "help":
+        hx, hy = -3.8, -4.2
+        bob = -1.15 * math.sin(2.0 * math.pi * t)
+        d = sd_union(
+            sd_plus_cross(lx, ly, hx, hy, arm=6.7, half_t=1.05, corner_r=0.0),
+            sd_sq_question_mark(lx, ly, 7.2, 6.2 + bob, t=0.78),
+        )
+    else:
+        raise ValueError(f"Unknown role_key: {role_key}")
+
+    grid = np.where(d <= 0.0, INVERT, TRANS).astype(np.uint8)
+    return grid, hotspot_px(size, hx, hy)
+
+
+def render_hyphencross_invert_hd(
+    role_key: str,
+    size: int,
+    frame: int = 0,
+    total: int = 1,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """Wide Aerodynamic Horizon Cross (-) Super-HD 1bpp Hardware XOR Invert up to 256x256."""
+    lx, ly, _ = get_grid(size)
+    t = frame / max(1, total)
+
+    if role_key == "normal":
+        d = sd_hyphen_cross(lx, ly, 0, 0, h_arm=11.2, v_arm=5.3, gap=2.7, h_rad=1.08, v_rad=0.68)
+        hx, hy = 0.0, 0.0
+    elif role_key == "precision":
+        d = sd_union(
+            sd_hyphen_cross(lx, ly, 0, 0, h_arm=12.6, v_arm=6.6, gap=2.3, h_rad=0.62, v_rad=0.52),
+            sd_capsule(lx, ly, -7.8, -1.6, -7.8, 1.6, 0.46),
+            sd_capsule(lx, ly, 7.8, -1.6, 7.8, 1.6, 0.46),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "text":
+        d = sd_union(
+            sd_capsule(lx, ly, 0, -10.0, 0, 10.0, 0.82),
+            sd_capsule(lx, ly, -3.9, -10.2, 3.9, -10.2, 0.82),
+            sd_capsule(lx, ly, -3.9, 10.2, 3.9, 10.2, 0.82),
+            sd_capsule(lx, ly, -4.8, 0, 4.8, 0, 0.76),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "unavailable":
+        d = sd_union(
+            sd_ring(lx, ly, 0, 0, 9.8, 1.06),
+            sd_capsule(lx, ly, -6.3, -6.3, 6.3, 6.3, 1.02),
+            sd_capsule(lx, ly, -6.2, 0, 6.2, 0, 0.62),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "vertical":
+        d = sd_union(
+            sd_capsule(lx, ly, 0, -10.2, 0, 10.2, 0.90),
+            sd_chevron(lx, ly, 0, -11.5, 0, -1, 3.7, 0.90),
+            sd_chevron(lx, ly, 0, 11.5, 0, 1, 3.7, 0.90),
+            sd_capsule(lx, ly, -6.6, 0, 6.6, 0, 0.92),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "horizontal":
+        d = sd_union(
+            sd_capsule(lx, ly, -10.8, 0, 10.8, 0, 0.92),
+            sd_chevron(lx, ly, -12.0, 0, -1, 0, 3.7, 0.90),
+            sd_chevron(lx, ly, 12.0, 0, 1, 0, 3.7, 0.90),
+            sd_capsule(lx, ly, 0, -4.3, 0, 4.3, 0.70),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key in ("diagonal1", "diagonal2"):
+        s = 1.0 if role_key == "diagonal1" else -1.0
+        d = sd_union(
+            sd_capsule(lx, ly, -8.5 * s, -8.5, 8.5 * s, 8.5, 0.92),
+            sd_chevron(lx, ly, -9.7 * s, -9.7, -1.0 * s, -1.0, 3.7, 0.90),
+            sd_chevron(lx, ly, 9.7 * s, 9.7, 1.0 * s, 1.0, 3.7, 0.90),
+            sd_capsule(lx, ly, -3.8 * s, 3.8, 3.8 * s, -3.8, 0.78),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "move":
+        d = sd_union(
+            sd_capsule(lx, ly, -11.0, 0, 11.0, 0, 0.90),
+            sd_capsule(lx, ly, 0, -9.0, 0, 9.0, 0.86),
+            sd_chevron(lx, ly, -12.0, 0, -1, 0, 3.3, 0.86),
+            sd_chevron(lx, ly, 12.0, 0, 1, 0, 3.3, 0.86),
+            sd_chevron(lx, ly, 0, -10.0, 0, -1, 3.3, 0.86),
+            sd_chevron(lx, ly, 0, 10.0, 0, 1, 3.3, 0.86),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "alternate":
+        d = sd_union(
+            sd_capsule(lx, ly, 0, -9.8, 0, 10.6, 0.92),
+            sd_chevron(lx, ly, 0, -11.2, 0, -1, 4.7, 0.94),
+            sd_capsule(lx, ly, -7.2, 3.2, 7.2, 3.2, 0.94),
+        )
+        hx, hy = 0.0, -11.2
+    elif role_key == "handwriting":
+        barrel = sd_capsule(lx, ly, -6.4, 6.4, 8.0, -8.0, 1.60)
+        nib = sd_capsule(lx, ly, -10.5, 10.5, -6.0, 6.0, 0.78)
+        collar = sd_capsule(lx, ly, 2.8, -6.8, 6.8, -2.8, 0.70)
+        acc = sd_capsule(lx, ly, -9.6, -5.2, -4.6, -5.2, 0.64)
+        d = sd_union(sd_sub(sd_union(barrel, nib), collar), acc)
+        hx, hy = -10.5, 10.5
+    elif role_key in ("pin", "person"):
+        hx, hy = -3.8, -4.2
+        emblem = sd_hyphen_cross(lx, ly, hx, hy, h_arm=7.7, v_arm=3.9, gap=2.1, h_rad=0.95, v_rad=0.60)
+        badge = sd_pin_badge(lx, ly) if role_key == "pin" else sd_person_badge(lx, ly)
+        d = sd_union(emblem, badge)
+    elif role_key == "working":
+        head_deg = (t * 360.0) % 360.0
+        hc = sd_hyphen_cross(lx, ly, 0, 0, h_arm=7.6, v_arm=3.7, gap=2.1, h_rad=0.95, v_rad=0.58)
+        comet = sd_tapered_comet_xor(lx, ly, radius=11.4, max_half_t=1.08, min_half_t=0.30, head_deg=head_deg, tail_deg=220.0)
+        d = sd_union(hc, comet)
+        hx, hy = 0.0, 0.0
+    elif role_key == "busy":
+        sine_ease = 0.5 * (1.0 - math.cos(math.pi * t))
+        u = 0.28 * t + 0.72 * sine_ease
+        angle = u * math.pi
+        breath = math.sin(math.pi * u)
+        hc = sd_hyphen_cross(lx, ly, 0, 0, h_arm=9.4 - 0.8 * breath, v_arm=4.2 + 0.6 * breath, gap=2.5, h_rad=1.02, v_rad=0.62, angle_rad=angle)
+        t1 = (90.0 + math.degrees(angle)) % 360.0
+        t2 = (270.0 + math.degrees(angle)) % 360.0
+        c1 = sd_tapered_comet_xor(lx, ly, radius=11.7, max_half_t=0.82, min_half_t=0.26, head_deg=t1, tail_deg=115.0)
+        c2 = sd_tapered_comet_xor(lx, ly, radius=11.7, max_half_t=0.82, min_half_t=0.26, head_deg=t2, tail_deg=115.0)
+        d = sd_union(hc, c1, c2)
+        hx, hy = 0.0, 0.0
+    elif role_key == "link":
+        breath = 0.5 * (1.0 - math.cos(2.0 * math.pi * t))
+        bx = 11.8 - 1.8 * breath
+        by = 6.2 - 0.6 * breath
+        hook = 2.7
+        hc = sd_hyphen_cross(lx, ly, 0, 0, h_arm=7.3, v_arm=3.7, gap=2.1, h_rad=0.95, v_rad=0.58)
+        d = sd_union(
+            hc,
+            sd_capsule(lx, ly, -bx, -by, -bx, by, 0.78),
+            sd_capsule(lx, ly, -bx, -by, -bx + hook, -by, 0.78),
+            sd_capsule(lx, ly, -bx, by, -bx + hook, by, 0.78),
+            sd_capsule(lx, ly, bx, -by, bx, by, 0.78),
+            sd_capsule(lx, ly, bx, -by, bx - hook, -by, 0.78),
+            sd_capsule(lx, ly, bx, by, bx - hook, by, 0.78),
+        )
+        hx, hy = 0.0, 0.0
+    elif role_key == "help":
+        hx, hy = -3.8, -4.2
+        bob = -1.15 * math.sin(2.0 * math.pi * t)
+        d = sd_union(
+            sd_hyphen_cross(lx, ly, hx, hy, h_arm=7.7, v_arm=3.9, gap=2.1, h_rad=0.95, v_rad=0.60),
+            sd_question_mark(lx, ly, 7.2, 6.2 + bob, r=0.78),
+        )
+    else:
+        raise ValueError(f"Unknown role_key: {role_key}")
+
+    grid = np.where(d <= 0.0, INVERT, TRANS).astype(np.uint8)
+    return grid, hotspot_px(size, hx, hy)
+
+
+def render_invert_for_family(
+    inv_key: str,
+    role_key: str,
+    size: int,
+    frame: int = 0,
+    total: int = 1,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    if inv_key == "crosspixel_invert":
+        return render_crosspixel_invert_hd(role_key, size, frame, total)
+    if inv_key == "crossquare_invert":
+        return render_crossquare_invert_hd(role_key, size, frame, total)
+    if inv_key == "hyphencross_invert":
+        return render_hyphencross_invert_hd(role_key, size, frame, total)
+    return render_crossplus_invert_hd(role_key, size, frame, total)
+
+
+INVERT_FAMILIES = [
+    ("crossplus_invert",   "CrossPlus-Invert",   "CrossPlus Invert HD",   "CrossPlus-Invert HD",   "Super-HD Analytical SDF Hardware XOR Invert (+)"),
+    ("crosspixel_invert",  "CrossPixel-Invert",  "CrossPixel Invert HD",  "CrossPixel-Invert HD",  "Crisp 32x32 HD Pixel-Art Hardware XOR Invert (+)"),
+    ("crossquare_invert",  "Crossquare-Invert",  "Crossquare Invert HD",  "Crossquare-Invert HD",  "100% Square & Orthogonal Hardware XOR Invert"),
+    ("hyphencross_invert", "HyphenCross-Invert", "HyphenCross Invert HD", "HyphenCross-Invert HD", "Aerodynamic Horizon Cross (-) Hardware XOR Invert"),
+]
 
 
 def render_cursor_for_family(
@@ -1888,11 +2356,14 @@ def render_family_showcase_1080p(
 
 
 def render_invert_showcase_1080p(
+    inv_key: str,
+    title: str,
+    subtitle: str,
     grids_96: list[tuple[str, str, str, list[np.ndarray], int]],
     out_gif: Path,
     out_png: Path,
 ) -> None:
-    """1920x1080 real hardware-XOR simulation showcase for CrossPlus-Invert HD."""
+    """1920x1080 real hardware-XOR simulation showcase for any Super-HD Invert family."""
     W, H = 1920, 1080
     total_steps = 48
 
@@ -1920,14 +2391,15 @@ def render_invert_showcase_1080p(
     draw.rectangle([54, 32, 78, 80], fill=dark_bg)
     draw.rectangle([78, 32, 102, 80], fill=light_bg)
     draw.rectangle([54, 32, 102, 80], outline=(80, 90, 114))
-    emblem_g, _ = render_crossplus_invert_hd("normal", 48)
+    emblem_g, _ = render_invert_for_family(inv_key, "normal", 48)
 
-    draw.text((114, 27), "CrossPlus-Invert HD", fill=text_main, font=f_title)
-    draw.text((114, 68), "Super-HD Analytical SDF Hardware XOR Invert (+)  |  17 Cursors  |  32-256px True 1bpp XOR", fill=text_muted, font=f_sub)
+    draw.text((114, 27), title, fill=text_main, font=f_title)
+    draw.text((114, 68), f"{subtitle}  |  17 Cursors  |  32-256px True 1bpp XOR", fill=text_muted, font=f_sub)
 
+    mid_badge = "32-256px Pixel XOR" if inv_key == "crosspixel_invert" else ("100% Square XOR" if inv_key == "crossquare_invert" else "32-256px Native SDF")
     pills = [
         ("True Hardware XOR", (24, 38, 54), accent),
-        ("32-256px Native SDF", (30, 35, 48), text_main),
+        (mid_badge, (30, 35, 48), text_main),
         ("60 FPS .ani", (30, 35, 48), text_main),
     ]
     px_right = W - 55
@@ -2016,11 +2488,11 @@ def render_invert_showcase_1080p(
             ani_slots.append((cx, cy, g_list))
 
     m_sx0, m_sy0 = draw_chrome(17, "Live RGB Color XOR", "128px Native Hardware Invert", is_spectrum=True)
-    m_grids = [render_crossplus_invert_hd("busy", 128, f, total_steps)[0] for f in range(total_steps)]
+    m_grids = [render_invert_for_family(inv_key, "busy", 128, f, total_steps)[0] for f in range(total_steps)]
     m_cx = m_sx0 + (stage_w - 128) // 2
     m_cy = m_sy0 + (stage_h - 128) // 2
 
-    ftxt = "github.com/dotarma/cross-special   |   CrossPlus-Invert HD: True 1bpp Hardware XOR (~ScreenColor) up to 256x256"
+    ftxt = f"github.com/dotarma/cross-special   |   {title}: True 1bpp Hardware XOR (~ScreenColor) up to 256x256"
     fb = draw.textbbox((0, 0), ftxt, font=f_footer)
     draw.text(((W - (fb[2] - fb[0])) // 2, H - 30), ftxt, fill=(104, 114, 136), font=f_footer)
 
@@ -2246,9 +2718,8 @@ def _build_family_job(args_tuple: tuple[Path, str, str, str, str, bool]) -> str:
     return f"Completed family '{prefix}' (Standard + {'3 Series' if build_series else 'Standard only'}) + 1080p preview"
 
 
-def _build_invert_job(root_dir: Path) -> str:
-    folder_name = "CrossPlus-Invert"
-    scheme_name = "CrossPlus Invert HD"
+def _build_invert_job(args_tuple: tuple[Path, str, str, str, str, str]) -> str:
+    root_dir, inv_key, folder_name, scheme_name, title, subtitle = args_tuple
     out_dir = root_dir / folder_name
     out_dir.mkdir(parents=True, exist_ok=True)
     prev_dir = root_dir / "previews"
@@ -2258,14 +2729,14 @@ def _build_invert_job(root_dir: Path) -> str:
     for fn, _role, label, kind, role_key, n_frames, jif_rate in CURSOR_SPECS:
         target = out_dir / fn
         if kind == "cur":
-            entries = [render_crossplus_invert_hd(role_key, s) for s in CUR_SIZES]
+            entries = [render_invert_for_family(inv_key, role_key, s) for s in CUR_SIZES]
             target.write_bytes(encode_cur_1bpp(entries))
             grids_96.append((fn, label, kind, [entries[2][0]], jif_rate))
         else:
             ani_frames: list[bytes] = []
             g96: list[np.ndarray] = []
             for f in range(n_frames):
-                entries = [render_crossplus_invert_hd(role_key, s, f, n_frames) for s in ANI_SIZES]
+                entries = [render_invert_for_family(inv_key, role_key, s, f, n_frames) for s in ANI_SIZES]
                 ani_frames.append(encode_cur_1bpp(entries))
                 g96.append(entries[1][0])
             target.write_bytes(encode_ani(ani_frames, jif_rate=jif_rate, name=f"{scheme_name} - {label}", author=scheme_name))
@@ -2274,11 +2745,14 @@ def _build_invert_job(root_dir: Path) -> str:
     write_install_inf(out_dir, scheme_name, folder_name)
     write_apply_ps1(out_dir, scheme_name, folder_name)
     render_invert_showcase_1080p(
+        inv_key,
+        title,
+        subtitle,
         grids_96,
-        prev_dir / "crossplus_invert_1920x1080.gif",
-        prev_dir / "crossplus_invert_1920x1080.png",
+        prev_dir / f"{inv_key}_1920x1080.gif",
+        prev_dir / f"{inv_key}_1920x1080.png",
     )
-    return "Completed 'CrossPlus-Invert' (Super-HD 1bpp Hardware XOR up to 256px) + 1080p preview"
+    return f"Completed '{folder_name}' (Super-HD 1bpp Hardware XOR up to 256px) + 1080p preview"
 
 
 def _build_series_matrix_job(root_dir: Path) -> str:
@@ -2296,17 +2770,20 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument("--workers", type=int, default=min(8, max(1, os.cpu_count() or 4)))
     parser.add_argument("--no-series", action="store_true", help="Skip NoShadows/NoBorders/NoShadows+Borders series")
+    parser.add_argument("--only-invert", action="store_true", help="Only build the 4 Super-HD Hardware XOR Invert packs")
     args = parser.parse_args()
 
     build_series = not args.no_series
     jobs = [(args.out, k, p, t, s, build_series) for k, p, t, s in SOLID_FAMILIES]
+    inv_jobs = [(args.out, ik, fn, sn, ti, sub) for ik, fn, sn, ti, sub in INVERT_FAMILIES]
 
     print(f"Building Cross-Special collection with {args.workers} worker processes...")
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as ex:
-        futs = [ex.submit(_build_family_job, j) for j in jobs]
-        futs.append(ex.submit(_build_invert_job, args.out))
-        if build_series:
-            futs.append(ex.submit(_build_series_matrix_job, args.out))
+        futs = [ex.submit(_build_invert_job, ij) for ij in inv_jobs]
+        if not args.only_invert:
+            futs.extend(ex.submit(_build_family_job, j) for j in jobs)
+            if build_series:
+                futs.append(ex.submit(_build_series_matrix_job, args.out))
         for fut in concurrent.futures.as_completed(futs):
             print("  [OK]", fut.result(), flush=True)
 

@@ -4,7 +4,7 @@
 
 # Cross-Special — Super-HD Special Editions Cursor Collection
 
-The **Special Editions** collection featuring **7 distinct cursor families** and **3 clean variant series** (**NoShadows**, **NoBorders**, **NoShadows+Borders**) — **49 complete Windows cursor packs (833 cursors total)** rendered up to **`256 × 256` px** with native **60 FPS `.ani` animations** (`JifRate = 1`).
+The **Special Editions** collection featuring **4 Super-HD Hardware XOR Invert packs** + **6 solid families** across **4 style series** (**Standard**, **NoShadows**, **NoBorders**, **NoShadows+Borders**) — **52 complete Windows cursor packs (884 cursors total)** up to **`256 × 256` px** with native **60 FPS `.ani` animations** (`JifRate = 1`).
 
 ---
 
@@ -23,11 +23,27 @@ Every solid family ships in **4 styling editions** (both **Solid White** & **Sol
 
 ---
 
-## 1. CrossPlus-Invert HD (`+` Hardware XOR) — `CrossPlus-Invert`
+## 1. Super-HD Hardware XOR Invert Series — `CrossPlus-Invert`, `CrossPixel-Invert`, `Crossquare-Invert`, `HyphenCross-Invert`
 
-True **Windows 1bpp Hardware XOR Screen Inversion (`~ScreenColor`)** upgraded to **Super-HD multi-DPI analytical SDF geometry** up to **`256 × 256` px** with silky **60 FPS `.ani` animations** (including an analytically tapered orbiting XOR comet in `working.ani`). Zero lag, crystal-sharp at 125%–300% DPI scaling, and automatic complementary inversion across Light, Dark, and vivid RGB color backgrounds.
+True **Windows 1bpp Hardware XOR Screen Inversion (`~ScreenColor`)** rendered natively up to **`256 × 256` px** with silky **60 FPS `.ani` animations** — zero lag, crystal-sharp at 125%–300% DPI scaling, and instant complementary inversion across Light, Dark, and RGB color backgrounds:
+
+- **`CrossPlus-Invert`** — Analytical SDF square `+` with tapered 60 FPS orbiting XOR comet.
+- **`CrossPixel-Invert`** — Crisp `32 × 32` HD pixel-art `+` scaled Nearest-Neighbor up to `256 × 256`.
+- **`Crossquare-Invert`** — 100% square & orthogonal geometry including a **90° square-track tapered XOR comet** in `working.ani`.
+- **`HyphenCross-Invert`** — Aerodynamic horizon cross (`━━ · ━━`) with opposing dual-comet rotating `busy.ani`.
 
 ![CrossPlus-Invert HD 1920x1080 Preview](previews/crossplus_invert_1920x1080.gif)
+
+<details>
+<summary>Preview CrossPixel-Invert, Crossquare-Invert &amp; HyphenCross-Invert (1920×1080 GIFs)</summary>
+
+![CrossPixel-Invert HD 1920x1080 Preview](previews/crosspixel_invert_1920x1080.gif)
+
+![Crossquare-Invert HD 1920x1080 Preview](previews/crossquare_invert_1920x1080.gif)
+
+![HyphenCross-Invert HD 1920x1080 Preview](previews/hyphencross_invert_1920x1080.gif)
+
+</details>
 
 ---
 
@@ -81,7 +97,7 @@ The wide aerodynamic horizon cross (**`━━ · ━━`**) distilled into pure 
 
 ## Technical Highlights
 
-- **49 Complete Packs / 833 Cursors** — All 17 Windows cursor roles per pack (13 static `.cur` + 4 animated 60 FPS `.ani`: `working.ani`, `busy.ani`, `link.ani`, `help.ani`), verified with native Win32 `LoadImageW`.
+- **52 Complete Packs / 884 Cursors** — All 17 Windows cursor roles per pack (13 static `.cur` + 4 animated 60 FPS `.ani`: `working.ani`, `busy.ani`, `link.ani`, `help.ani`), verified with native Win32 `LoadImageW`.
 - **Multi-DPI Super-HD** — Static `.cur` files embed **6 sizes (`32, 48, 64, 96, 128, 256 px`)**; 60 FPS `.ani` files embed **5 sizes (`32, 48, 64, 96, 128 px`)** in 32-bit RGBA PNG-in-CUR/ANI (or true 1bpp hardware XOR DIB for `CrossPlus-Invert`).
 - **Distinct Scheme Names per Series** — Installing e.g. `Crossquare White (NoShadows)` will never overwrite standard `Crossquare White`.
 

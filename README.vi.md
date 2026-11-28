@@ -4,7 +4,7 @@
 
 # Cross-Special — Bộ Sưu Tập Con Trỏ Super-HD Phiên Bản Đặc Biệt
 
-Bộ sưu tập **Phiên bản Đặc biệt (Specials)** gồm **7 dòng thiết kế riêng biệt** cùng **3 series biến thể** (**NoShadows**, **NoBorders**, **NoShadows+Borders**) — tổng cộng **49 bộ con trỏ Windows hoàn chỉnh (833 file cursor)** dựng sắc nét lên tới **`256 × 256` px** kèm **animation `.ani` 60 FPS** (`JifRate = 1`).
+Bộ sưu tập **Phiên bản Đặc biệt (Specials)** gồm **4 bộ Hardware XOR Invert Super-HD** + **6 dòng Solid** trên **4 series phong cách** (**Standard**, **NoShadows**, **NoBorders**, **NoShadows+Borders**) — tổng cộng **52 bộ con trỏ Windows hoàn chỉnh (884 file cursor)** lên tới **`256 × 256` px** kèm **animation `.ani` 60 FPS** (`JifRate = 1`).
 
 ---
 
@@ -23,11 +23,27 @@ Mỗi dòng màu Solid đều có đầy đủ **4 phiên bản phong cách** (c
 
 ---
 
-## 1. CrossPlus-Invert HD (`+` Hardware XOR) — `CrossPlus-Invert`
+## 1. Dòng Super-HD Hardware XOR Invert — `CrossPlus-Invert`, `CrossPixel-Invert`, `Crossquare-Invert`, `HyphenCross-Invert`
 
-Con trỏ **đảo màu phần cứng 1bpp Hardware XOR (`~ScreenColor`)** thật của Windows được nâng cấp lên **SDF giải tích Super-HD đa DPI** lên tới **`256 × 256` px** kèm **animation `.ani` 60 FPS** (có sao chổi vuốt nhọn xoay quỹ đạo siêu mượt trong `working.ani`). Không độ trễ, sắc nét ở mọi mức phóng DPI 125%–300% và tự động đảo màu chuẩn trên cả nền Sáng, Tối lẫn nền màu RGB.
+Con trỏ **đảo màu phần cứng thật 1bpp Hardware XOR (`~ScreenColor`)** dựng sắc nét tới **`256 × 256` px** kèm **animation `.ani` 60 FPS** — không độ trễ, nét chuẩn trên mọi mức DPI 125%–300% và đảo màu trực tiếp trên cả nền Sáng, Tối lẫn nền màu RGB:
+
+- **`CrossPlus-Invert`** — Chữ thập `+` SDF giải tích với sao chổi XOR vuốt nhọn 60 FPS.
+- **`CrossPixel-Invert`** — Pixel Art `32 × 32` sắc nét phóng Nearest-Neighbor lên tới `256 × 256`.
+- **`Crossquare-Invert`** — Hình học vuông 100% không bo tròn, gồm **quỹ đạo sao chổi vuông 90°** trong `working.ani`.
+- **`HyphenCross-Invert`** — Dáng cánh ngang (`━━ · ━━`) với sao chổi kép xoay đối cực trong `busy.ani`.
 
 ![CrossPlus-Invert HD 1920x1080 Preview](previews/crossplus_invert_1920x1080.gif)
+
+<details>
+<summary>Xem trước CrossPixel-Invert, Crossquare-Invert &amp; HyphenCross-Invert (GIF 1920×1080)</summary>
+
+![CrossPixel-Invert HD 1920x1080 Preview](previews/crosspixel_invert_1920x1080.gif)
+
+![Crossquare-Invert HD 1920x1080 Preview](previews/crossquare_invert_1920x1080.gif)
+
+![HyphenCross-Invert HD 1920x1080 Preview](previews/hyphencross_invert_1920x1080.gif)
+
+</details>
 
 ---
 
@@ -81,7 +97,7 @@ Dáng cánh ngang **`━━ · ━━`** của HyphenCross phiên bản **Solid 
 
 ## Điểm nổi bật kỹ thuật
 
-- **49 bộ hoàn chỉnh / 833 file cursor** — Đủ 17 vai trò con trỏ Windows mỗi bộ (13 `.cur` tĩnh + 4 `.ani` 60 FPS: `working.ani`, `busy.ani`, `link.ani`, `help.ani`), đã kiểm chứng 0 lỗi bằng Win32 `LoadImageW`.
+- **52 bộ hoàn chỉnh / 884 file cursor** — Đủ 17 vai trò con trỏ Windows mỗi bộ (13 `.cur` tĩnh + 4 `.ani` 60 FPS: `working.ani`, `busy.ani`, `link.ani`, `help.ani`), đã kiểm chứng 0 lỗi bằng Win32 `LoadImageW`.
 - **Super-HD đa độ phân giải DPI** — File `.cur` tĩnh nhúng **6 cỡ (`32, 48, 64, 96, 128, 256 px`)**; file `.ani` 60 FPS nhúng **5 cỡ (`32, 48, 64, 96, 128 px`)** chuẩn 32-bit RGBA PNG-in-CUR/ANI (riêng `CrossPlus-Invert` dùng 1bpp Hardware XOR DIB thật).
 - **Tên Scheme riêng cho từng Series** — Cài `Crossquare White (NoShadows)` sẽ không ghi đè bản `Crossquare White` chuẩn.
 
